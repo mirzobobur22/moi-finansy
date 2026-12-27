@@ -23,3 +23,7 @@ export function quoteForDate(date: Date) {
   const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000)
   return quotes[((day % quotes.length) + quotes.length) % quotes.length]
 }
+
+export function nextQuoteIndex(index: number): number {
+  return (index + 1) % quotes.length
+}

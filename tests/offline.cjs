@@ -22,6 +22,7 @@ vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), {self, cac
   assert.ok(entries.has(origin))
   assert.ok([...entries.keys()].some(x => /assets\/index-.*\.js$/.test(x)))
   assert.ok([...entries.keys()].some(x => /assets\/index-.*\.css$/.test(x)))
+  assert.ok([...entries.keys()].some(x => /assets\/Caveat-.*\.ttf$/.test(x)))
   assert.ok(entries.has(new URL('manifest.webmanifest', origin).href))
   assert.ok(entries.has(new URL('icon-mono.png', origin).href))
   online = false

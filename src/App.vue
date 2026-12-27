@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import SettingsView from './SettingsView.vue'
 import AnalyticsView from './AnalyticsView.vue'
 import { totalMinor, expenseBreakdown } from './calculations'
-import { quoteForDate } from './quotes'
+import { nextQuoteIndex, quoteForDate, quotes } from './quotes'
 import { openDatabase, initializeDefaults, readFinanceData, putTransaction, deleteTransaction, parseAmountMinor, type FinanceData, type Transaction, type TransactionType } from './database'
 
 const data = ref<FinanceData>({ transactions: [], categories: [], subcategories: [], settings: undefined })
@@ -51,9 +51,9 @@ const filtered = computed(() => sorted.value.filter(t => {
 const expenseCategories = computed(() => expenseBreakdown(monthly.value, data.value.categories, data.value.subcategories))
 const collapsed = ref<string[]>([])
 function toggleCategory(id: string) { collapsed.value = collapsed.value.includes(id) ? collapsed.value.filter(x => x !== id) : [...collapsed.value, id] }
-const quoteDay = ref(new Date())
-const dailyQuote = computed(() => quoteForDate(quoteDay.value))
-const quoteClock = setInterval(() => { quoteDay.value = new Date() }, 60000)
+const quoteIndex = ref(quotes.indexOf(quoteForDate(new Date())))
+const dailyQuote = computed(() => quotes[quoteIndex.value])
+const quoteClock = setInterval(() => { quoteIndex.value = nextQuoteIndex(quoteIndex.value) }, 5000)
 onUnmounted(() => clearInterval(quoteClock))
 
 async function refresh() { if (db.value) data.value = await readFinanceData(db.value) }
