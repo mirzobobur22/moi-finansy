@@ -17,3 +17,13 @@ nav{background:var(--nav);border-color:var(--border);padding:9px 8px calc(9px + 
 
 @font-face{font-family:FinanceHandwriting;src:url('./assets/Caveat.ttf') format('truetype');font-style:normal;font-weight:400 700;font-display:swap}
 .daily-quote p{font-family:FinanceHandwriting,cursive;font-size:21px;font-weight:500;line-height:1.25}
+
+/* Three accent colours: blue for interaction, red for expenses, green for income. */
+:root{--expense:#b8323e;--income:#217445;--chart-blue:#2865b2;--chart-red:#b8323e;--chart-green:#217445}
+:root[data-theme=dark]{--expense:#ff9da2;--income:#92dfae;--chart-blue:#75aaf0;--chart-red:#f07b84;--chart-green:#76c993}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--expense:#ff9da2;--income:#92dfae;--chart-blue:#75aaf0;--chart-red:#f07b84;--chart-green:#76c993}}
+.income{color:var(--income)}.expense{color:var(--expense)}
+.icon,.category-icon,select{filter:none}
+.delete{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:8px 14px;min-height:40px;margin-bottom:8px}
+.date-range{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.date-range label{min-width:0;width:100%}.date-range input[type=date]{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;height:50px;padding:10px 6px;-webkit-appearance:none;appearance:none}
+.category-picker{min-width:0;border:0;padding:0;margin:18px 0 0}.category-picker legend{padding:0;font-weight:650;font-size:14px}.category-list{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:10px 1px 7px;scrollbar-width:thin}.category-list button{display:flex;align-items:center;gap:7px;flex:0 0 auto;min-height:44px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;background:var(--field);color:var(--text);font-size:14px}.category-list button.selected{border-color:var(--button);background:var(--soft-blue);color:var(--accent-text);font-weight:700}.category-choice-icon{font-size:20px;line-height:1}.category-list .empty{padding:4px}
