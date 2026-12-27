@@ -1,0 +1,28 @@
+const assert = require('node:assert/strict')
+const { indexedDB } = require('fake-indexeddb')
+global.indexedDB=indexedDB
+global.crypto=require('node:crypto').webcrypto
+const d=require('/tmp/finance-db-test.cjs')
+;(async()=>{
+  const db=await d.openDatabase(); await d.initializeDefaults(db)
+  let data=await d.readFinanceData(db); assert.equal(data.categories.length,10)
+  const c=data.categories.find(c=>c.type==='expense'), now=new Date().toISOString()
+  const item={id:'test',type:'expense',amountMinor:1050,currency:'TJS',categoryId:c.id,subcategoryId:null,note:'тест',transactionDate:now,createdAt:now,updatedAt:now}
+  await d.putTransaction(db,item); await d.putTransaction(db,{...item,amountMinor:1125}); data=await d.readFinanceData(db)
+  assert.equal(data.transactions.length,1); assert.equal(data.transactions[0].amountMinor,1125)
+  await assert.rejects(d.putTransaction(db,{...item,amountMinor:1.5}))
+  await d.putTransaction(db,{...item,id:'maximum',amountMinor:Number.MAX_SAFE_INTEGER-1125})
+  await assert.rejects(d.putTransaction(db,{...item,id:'overflow',amountMinor:1}),/предел точности/)
+  assert.equal((await d.readFinanceData(db)).transactions.length,2)
+  await d.deleteTransaction(db,'maximum')
+  await assert.rejects(d.replaceFinanceData(db,{...data,transactions:[item,item]}))
+  assert.equal((await d.readFinanceData(db)).transactions[0].amountMinor,1125)
+  const copy=await d.readFinanceData(db)
+  await d.deleteTransaction(db,'test')
+  await d.replaceFinanceData(db,copy)
+  assert.equal((await d.readFinanceData(db)).transactions[0].amountMinor,1125)
+  await d.deleteTransaction(db,'test'); assert.equal((await d.readFinanceData(db)).transactions.length,0)
+  db.close(); const reopened=await d.openDatabase(); assert.equal((await d.readFinanceData(reopened)).categories.length,10); reopened.close()
+  assert.equal(d.parseAmountMinor('10,50'),1050); assert.equal(d.parseAmountMinor('0.001'),null); assert.equal(d.parseAmountMinor('-1'),null)
+  console.log('IndexedDB emulation: initialization, CRUD, reopen and rollback passed')
+})().catch(e=>{console.error(e);process.exitCode=1})

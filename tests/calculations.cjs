@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');const c=require('/tmp/finance-calculations-test.cjs')
+const data=[{type:'expense',amountMinor:10,transactionDate:'2026-12-01T12:00:00Z'},{type:'expense',amountMinor:20,transactionDate:'2026-12-02T12:00:00Z'},{type:'income',amountMinor:100,transactionDate:'2026-12-03T12:00:00Z'}]
+assert.equal(c.totalMinor(data,'expense'),30);assert.equal(c.totalMinor(data,'income'),100)
+assert.equal(c.filterPeriod(data,'2026-12-02','2026-12-03').length,2)
+assert.deepEqual(c.previousMonthRange(new Date(2024,2,31)),['2024-02-01','2024-02-29'])
+assert.throws(()=>c.totalMinor([{type:'expense',amountMinor:Number.MAX_SAFE_INTEGER},{type:'expense',amountMinor:1}],'expense'))
+assert.deepEqual(c.trendByPeriod(data,false).map(([day,v])=>[day,v.income,v.expense]),[['2026-12-01',0,10],['2026-12-02',0,20],['2026-12-03',100,0]])
+assert.deepEqual(c.trendByPeriod(data,true),[['2026-12',{income:100,expense:30}]])
+assert.deepEqual(c.previousMonthRange(new Date(2025,0,31)),['2024-12-01','2024-12-31'])
+assert.equal(c.filterPeriod(data,'2026-12-04','2026-12-05').length,0)
+console.log('Finance calculations: integer totals, dates, leap-year comparison and overflow passed')
