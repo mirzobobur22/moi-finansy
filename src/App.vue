@@ -21,7 +21,18 @@ const editing = ref<Transaction | null>(null)
 const busy = ref(false)
 const updateReady = ref(false)
 window.addEventListener('finance-update-ready', () => { updateReady.value = true })
-async function applyUpdate() { if (screen.value === 'add' || busy.value) return; const registration = await navigator.serviceWorker.getRegistration(); registration?.waiting?.postMessage('SKIP_WAITING'); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }) }
+async function applyUpdate() {
+  if (screen.value === 'add' || busy.value) return
+  try {
+    const registration = await navigator.serviceWorker.getRegistration()
+    if (!registration?.waiting) { updateReady.value = false; return }
+    // Register before activating: a fast controllerchange must not be missed.
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
+    registration.waiting.postMessage('SKIP_WAITING')
+  } catch {
+    error.value = 'Не удалось запустить обновление. Подключитесь к интернету и попробуйте ещё раз.'
+  }
+}
 const error = ref('')
 const notice = ref('')
 const query = ref('')
