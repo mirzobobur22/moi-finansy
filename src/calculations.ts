@@ -1,4 +1,15 @@
-import type { Transaction, TransactionType } from './database'
+import type { Category, Subcategory, Transaction, TransactionType } from './database'
+
+export function expenseBreakdown(items: Transaction[], categories: Category[], subcategories: Subcategory[]) {
+  return categories.filter(c => c.type === 'expense').map(category => {
+    const categoryItems = items.filter(t => t.type === 'expense' && t.categoryId === category.id)
+    const groups = new Map<string | null, number>()
+    for (const item of categoryItems) groups.set(item.subcategoryId, (groups.get(item.subcategoryId) ?? 0) + item.amountMinor)
+    const children = [...groups].map(([id, total]) => ({ id, total, name: id === null ? 'Без подкатегории' : (subcategories.find(s => s.id === id)?.name ?? 'Подкатегория') }))
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'ru'))
+    return { ...category, total: totalMinor(categoryItems, 'expense'), children }
+  }).filter(c => c.total > 0).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'ru'))
+}
 export function localDay(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
 }
