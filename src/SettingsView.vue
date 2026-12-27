@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
 import ExportView from './ExportView.vue'
+import BackupCreator from './BackupCreator.vue'
 import { putCategory, putSubcategory, putSettings, replaceFinanceData, reorderRecords, type Category, type Subcategory, type FinanceData, type TransactionType } from './database'
-import { backupFile, download, validateBackup } from './backup'
+import { backupReminderDue, validateBackup } from './backup'
 const props = defineProps<{ db: IDBDatabase; data: FinanceData }>()
 const emit = defineEmits<{ refresh: [] }>()
 const message = ref('')
@@ -44,16 +45,6 @@ async function setTheme(event: Event) {
   const theme = (event.target as HTMLSelectElement).value as 'system' | 'light' | 'dark'
   if (props.data.settings) await run(() => putSettings(props.db, { ...props.data.settings!, theme }))
 }
-async function backup() {
-  if (!props.data.settings) return
-  await run(async () => {
-    const settings = { ...props.data.settings!, lastBackupAt: new Date().toISOString() }
-    const blob = backupFile({ ...props.data, settings })
-    download(blob, `Finance_backup_${settings.lastBackupAt.slice(0,10)}.json`)
-    await putSettings(props.db, settings)
-    message.value = 'Файл резервной копии сформирован. Сохраните его в надёжном месте.'
-  })
-}
 async function chooseFile(event: Event) {
   pending.value = null
   const input = event.target as HTMLInputElement
@@ -68,7 +59,7 @@ async function restore() {
 }
 </script>
 <template>
-  <section class="card"><label>Тема<select :value="data.settings?.theme || 'system'" @change="setTheme"><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label></section><ExportView :data="data" /><section class="card"><h2>Резервная копия</h2><p>Последняя копия: {{ data.settings?.lastBackupAt ? new Date(data.settings.lastBackupAt).toLocaleString('ru-RU') : 'ещё не создавалась' }}</p><p v-if="!data.settings?.lastBackupAt || Date.now()-Date.parse(data.settings.lastBackupAt)>7*86400000" class="alert">Создайте резервную копию и сохраните её вне этого устройства.</p><button class="secondary" :disabled="busy" @click="backup">Создать JSON-копию</button><label>Выбрать копию для восстановления<input type="file" accept="application/json,.json" @change="chooseFile"></label><div v-if="pending"><p>Найдено операций: {{ pending.transactions.length }}. Восстановление заменит все текущие данные.</p><button class="primary" :disabled="busy" @click="restore">Восстановить</button></div></section>
+  <section class="card"><label>Тема<select :value="data.settings?.theme || 'system'" @change="setTheme"><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label></section><ExportView :data="data" /><section class="card"><h2>Резервная копия</h2><p>Последнее подтверждённое сохранение: {{ data.settings?.lastBackupAt ? new Date(data.settings.lastBackupAt).toLocaleString('ru-RU') : 'ещё не создавалась' }}</p><p v-if="backupReminderDue(data.settings?.lastBackupAt, Date.now())" class="alert">Создайте резервную копию и сохраните её вне этого устройства.</p><BackupCreator :db="db" :data="data" @refresh="emit('refresh')" /><label>Выбрать копию для восстановления<input type="file" accept="application/json,.json" @change="chooseFile"></label><div v-if="pending"><p>Найдено операций: {{ pending.transactions.length }}. Восстановление заменит все текущие данные.</p><button class="primary" :disabled="busy" @click="restore">Восстановить</button></div></section>
   <p v-if="message" class="alert" role="status">{{ message }}</p>
   <section class="card"><h2>Категории</h2><button class="secondary" @click="saveCategory()">Добавить категорию</button><div v-for="c in [...data.categories].sort((a,b)=>a.sortOrder-b.sortOrder)" :key="c.id" class="settings-category"><strong><span class="category-icon">{{ c.icon }}</span> {{ c.name }} · {{ c.type === 'expense' ? 'расход' : 'доход' }} {{ c.archived ? '· архив' : '' }}</strong><div class="actions"><button @click="saveCategory(c)">Изменить</button><button @click="toggleCategory(c)">{{ c.archived ? 'Вернуть' : 'Архив' }}</button><button aria-label="Выше" @click="move(c,-1)">↑</button><button aria-label="Ниже" @click="move(c,1)">↓</button><button @click="saveSubcategory(c)">+ Подкатегория</button></div><div v-for="s in data.subcategories.filter(x=>x.categoryId===c.id).sort((a,b)=>a.sortOrder-b.sortOrder)" :key="s.id" class="subcat">{{ s.name }} {{ s.archived ? '(архив)' : '' }} <button @click="saveSubcategory(c,s)">Изменить</button> <button @click="toggleSubcategory(s)">{{ s.archived ? 'Вернуть' : 'Архив' }}</button> <button aria-label="Подкатегория выше" @click="moveSubcategory(s,-1)">↑</button> <button aria-label="Подкатегория ниже" @click="moveSubcategory(s,1)">↓</button></div></div></section>
 </template>

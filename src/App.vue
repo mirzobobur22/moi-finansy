@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import SettingsView from './SettingsView.vue'
 import AnalyticsView from './AnalyticsView.vue'
+import BackupCreator from './BackupCreator.vue'
+import { backupReminderDue } from './backup'
 import { totalMinor, expenseBreakdown } from './calculations'
 import { nextQuoteIndex, quoteForDate, quotes, QUOTE_INTERVAL_MS } from './quotes'
 import { openDatabase, initializeDefaults, readFinanceData, putTransaction, deleteTransaction, parseAmountMinor, type FinanceData, type Transaction, type TransactionType } from './database'
@@ -64,7 +66,9 @@ const collapsed = ref<string[]>([])
 function toggleCategory(id: string) { collapsed.value = collapsed.value.includes(id) ? collapsed.value.filter(x => x !== id) : [...collapsed.value, id] }
 const quoteIndex = ref(quotes.indexOf(quoteForDate(new Date())))
 const dailyQuote = computed(() => quotes[quoteIndex.value])
-const quoteClock = setInterval(() => { quoteIndex.value = nextQuoteIndex(quoteIndex.value) }, QUOTE_INTERVAL_MS)
+const reminderNow = ref(Date.now())
+const backupDue = computed(() => backupReminderDue(data.value.settings?.lastBackupAt, reminderNow.value))
+const quoteClock = setInterval(() => { quoteIndex.value = nextQuoteIndex(quoteIndex.value); reminderNow.value = Date.now() }, QUOTE_INTERVAL_MS)
 onUnmounted(() => clearInterval(quoteClock))
 
 async function refresh() { if (db.value) data.value = await readFinanceData(db.value) }
@@ -92,6 +96,7 @@ onMounted(async () => { try { db.value = await openDatabase(); await initializeD
     <header><div><span class="eyebrow">ЛИЧНЫЙ УЧЁТ</span><h1>{{ screen === 'home' ? 'Мои финансы' : screen === 'history' ? 'История' : screen === 'add' ? (editing ? 'Изменить операцию' : 'Новая операция') : screen === 'analytics' ? 'Аналитика' : 'Настройки' }}</h1></div></header>
     <p v-if="updateReady" class="alert">Доступна новая версия. <button :disabled="screen === 'add' || busy" @click="applyUpdate">Обновить</button></p><p v-if="error && screen !== 'add'" class="alert error">{{ error }}</p><p v-if="notice" class="toast" role="status">{{ notice }}</p>
     <template v-if="screen === 'home'">
+      <section v-if="db && data.settings && backupDue" class="card backup-reminder"><h2>Время сохранить копию</h2><p>Сохраняйте копию примерно раз в месяц в «Файлы» или в облако.</p><BackupCreator :db="db" :data="data" label="Сохранить резервную копию" @refresh="refresh" /></section>
       <div class="month"><button aria-label="Предыдущий месяц" @click="shiftMonth(-1)">‹</button><strong>{{ monthLabel }}</strong><button aria-label="Следующий месяц" @click="shiftMonth(1)">›</button></div>
       <section class="month-total"><span>Расходы за месяц</span><strong>{{ money(expense) }} <small>сомони</small></strong></section>
       <div class="section-title"><h2>Структура расходов</h2></div>

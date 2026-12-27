@@ -38,6 +38,21 @@ async function addExpense(page, amount) {
     page.on('pageerror', error => console.error('PAGE ERROR:', error.message))
     await page.goto(`http://127.0.0.1:${server.address().port}/finance/`)
     await page.getByRole('heading', { name: 'Мои финансы' }).waitFor()
+    const reminder = page.getByRole('heading', { name: 'Время сохранить копию' })
+    await reminder.waitFor()
+    const [reminderDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Сохранить резервную копию' }).click(),
+    ])
+    // Starting a download must not count as confirmed saving.
+    assert.equal(await reminder.isVisible(), true)
+    const reminderFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'finance-reminder-')), 'backup.json')
+    await reminderDownload.saveAs(reminderFile)
+    await page.getByRole('button', { name: 'Я сохранил копию' }).click()
+    await reminder.waitFor({ state: 'hidden' })
+    await page.reload()
+    await page.getByRole('heading', { name: 'Мои финансы' }).waitFor()
+    assert.equal(await reminder.count(), 0)
     await addExpense(page, '12,34')
     await page.getByText('12,34', { exact: false }).first().waitFor()
     await page.getByRole('button', { name: 'Настройки' }).click()

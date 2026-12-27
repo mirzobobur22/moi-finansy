@@ -30,6 +30,16 @@ export function validateBackup(value: unknown): FinanceData {
 export function backupFile(data: FinanceData): Blob {
   return new Blob([JSON.stringify({ format: 'moi-finansy-backup', databaseVersion: DATABASE_VERSION, exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' })
 }
+
+export function backupReminderDue(lastBackupAt: string | null | undefined, now: number): boolean {
+  if (!lastBackupAt) return true
+  const last = Date.parse(lastBackupAt)
+  return !Number.isFinite(last) || last > now || now - last >= 30 * 24 * 60 * 60 * 1000
+}
+
+export function backupFilename(date: Date): string {
+  return `Finance_backup_${date.toISOString().replace(/[:.]/g, '-')}.json`
+}
 export function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a'); link.href = url; link.download = name; link.click()
