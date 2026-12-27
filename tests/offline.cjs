@@ -10,12 +10,12 @@ const entries = new Map()
 let online = true
 const deletedCaches = []
 const caches = {
-  async open() { return { async addAll(files) { for (const file of files) { const url = new URL(file, origin).href; const local = file === './' ? 'index.html' : file.slice(2); assert.ok(fs.existsSync(path.join(root, local)), `Missing asset: ${file}`); entries.set(url, {url, text: fs.readFileSync(path.join(root, local), 'utf8')}) } }, async match(request) { return entries.get(request.url) } } },
+  async open() { return { async addAll(files) { for (const file of files) { const url = new URL(file, origin).href; const local = file === './' ? 'index.html' : file.slice(2); assert.ok(fs.existsSync(path.join(root, local)), `Missing asset: ${file}`); entries.set(url, {url, text: fs.readFileSync(path.join(root, local), 'utf8')}) } }, async match(request) { return entries.get(typeof request === 'string' ? new URL(request, origin).href : request.url) } } },
   async keys() { return ['finance-previous'] }, async delete(name) { deletedCaches.push(name) },
   async match() { return {url: 'wrong-version'} },
 }
 const self = { addEventListener(name, callback) { handlers[name] = callback }, clients: { async claim() {} }, skipWaiting() {} }
-vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), {self, caches, URL, location: new URL(origin), fetch: async () => { if (!online) throw Error('offline'); return {} }, Promise})
+vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), {self, caches, URL, location: new URL(origin), fetch: async () => { if (!online) throw Error('offline'); return {url: 'network'} }, Promise})
 ;(async () => {
   let pending
   handlers.install({waitUntil(p) { pending = p }})
@@ -35,5 +35,12 @@ vm.runInNewContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), {self, cac
     handlers.fetch({request: {method: 'GET', url}, respondWith(p) { response = p }})
     assert.equal((await response).url, url)
   }
+  let recovery
+  const recoveryRequest = {method: 'GET', mode: 'navigate', url: `${origin}?recover=1`}
+  handlers.fetch({request: recoveryRequest, respondWith(p) { recovery = p }})
+  assert.equal((await recovery).url, origin)
+  online = true
+  handlers.fetch({request: recoveryRequest, respondWith(p) { recovery = p }})
+  assert.equal((await recovery).url, 'network')
   console.log('Service worker simulation: nested Pages path and precached assets served offline')
 })().catch(error => { console.error(error); process.exitCode = 1 })

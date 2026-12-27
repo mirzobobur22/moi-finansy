@@ -110,9 +110,15 @@ export async function readFinanceData(db: IDBDatabase): Promise<FinanceData> {
 export async function putTransaction(db: IDBDatabase, value: Transaction): Promise<void> {
   if (!Number.isSafeInteger(value.amountMinor) || value.amountMinor <= 0)
     throw new Error('Сумма должна быть положительным целым числом дирамов')
-  const tx = db.transaction('transactions', 'readwrite')
+  const tx = db.transaction(['transactions', 'categories'], 'readwrite')
   const done = transactionDone(tx)
   const store = tx.objectStore('transactions')
+  const categoryRequest = tx.objectStore('categories').get(value.categoryId)
+  let invalidCategory = false
+  categoryRequest.onsuccess = () => {
+    const category = categoryRequest.result as Category | undefined
+    if (!category || category.type !== value.type) { invalidCategory = true; tx.abort() }
+  }
   const request = store.getAll()
   let overflow = false
   request.onsuccess = () => {
@@ -126,6 +132,7 @@ export async function putTransaction(db: IDBDatabase, value: Transaction): Promi
     store.put(value)
   }
   try { await done } catch (error) {
+    if (invalidCategory) throw new Error('Категория недоступна для выбранного типа операции.')
     if (overflow) throw new Error('Общая сумма операций превышает допустимый предел точности.')
     throw error
   }
@@ -170,10 +177,27 @@ export async function initializeDefaults(db: IDBDatabase): Promise<void> {
 }
 
 export async function putCategory(db: IDBDatabase, value: Category): Promise<void> {
-  const tx = db.transaction('categories', 'readwrite')
+  // Type changes must not make existing operations refer to the wrong type.
+  // Check and write in one transaction so another tab cannot insert an
+  // operation between the check and the category update.
+  const tx = db.transaction(['categories', 'transactions'], 'readwrite')
   const done = transactionDone(tx)
-  tx.objectStore('categories').put(value)
-  await done
+  const categories = tx.objectStore('categories')
+  const lookup = categories.get(value.id)
+  let hasOperations = false
+  lookup.onsuccess = () => {
+    const previous = lookup.result as Category | undefined
+    if (!previous || previous.type === value.type) { categories.put(value); return }
+    const count = tx.objectStore('transactions').index('categoryId').count(value.id)
+    count.onsuccess = () => {
+      if (count.result > 0) { hasOperations = true; tx.abort(); return }
+      categories.put(value)
+    }
+  }
+  try { await done } catch (error) {
+    if (hasOperations) throw new Error('Тип нельзя изменить: в категории уже есть операции.')
+    throw error
+  }
 }
 
 export async function putSubcategory(db: IDBDatabase, value: Subcategory): Promise<void> {
