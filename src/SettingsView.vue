@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import ExportView from './ExportView.vue'
 import { putCategory, putSubcategory, putSettings, replaceFinanceData, reorderRecords, type Category, type Subcategory, type FinanceData, type TransactionType } from './database'
 import { backupFile, download, validateBackup } from './backup'
 const props = defineProps<{ db: IDBDatabase; data: FinanceData }>()
 const emit = defineEmits<{ refresh: [] }>()
 const message = ref('')
-const pending = ref<FinanceData | null>(null)
+// IndexedDB cannot clone Vue's reactive Proxy objects. Keep the validated
+// JSON snapshot plain until it has been written in the atomic transaction.
+const pending = shallowRef<FinanceData | null>(null)
 const busy = ref(false)
 async function run(action: () => Promise<void>) { busy.value = true; message.value = ''; try { await action(); emit('refresh') } catch (e) { message.value = e instanceof Error ? e.message : 'Не удалось сохранить изменения.' } finally { busy.value = false } }
 async function saveCategory(c?: Category) {
